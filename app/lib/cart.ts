@@ -2,10 +2,11 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import { MAX_QUANTITY } from "./domain";
-import type { CartLine } from "./models";
+import type { CartLine, ProductView } from "./models";
 
 const storageKey = "basketwise-cart";
 const eventName = "basketwise:cart";
+export const MAX_CART_LINES = 50;
 let fallback = "[]";
 
 function snapshot() {
@@ -28,7 +29,7 @@ function parseCart(value: string): CartLine[] {
     const valid = data.filter((entry): entry is CartLine => entry && typeof entry.productId === "string" &&
       entry.productId.length > 0 && entry.productId.length <= 120 && Number.isInteger(entry.quantity) &&
       entry.quantity > 0 && entry.quantity <= MAX_QUANTITY);
-    return [...new Map(valid.map((entry) => [entry.productId, { productId: entry.productId, quantity: entry.quantity }])).values()].slice(0, 50);
+    return [...new Map(valid.map((entry) => [entry.productId, { productId: entry.productId, quantity: entry.quantity }])).values()].slice(0, MAX_CART_LINES);
   } catch { return []; }
 }
 
@@ -45,9 +46,21 @@ export function setCartQuantity(id: string, quantity: number) {
   else if (line) {
     line.quantity = Math.min(MAX_QUANTITY, quantity);
     save(cart);
-  } else if (cart.length < 50) {
+  } else if (cart.length < MAX_CART_LINES) {
     save([...cart, { productId: id, quantity: Math.min(MAX_QUANTITY, quantity) }]);
   }
+}
+
+export function addCartUnit(productId: string, stock: number) {
+  const cart = parseCart(snapshot());
+  const line = cart.find((entry) => entry.productId === productId);
+  const quantity = line?.quantity ?? 0;
+  if (quantity >= Math.min(stock, MAX_QUANTITY) || (!line && cart.length >= MAX_CART_LINES)) return;
+
+  if (line) line.quantity += 1;
+  else cart.push({ productId, quantity: 1 });
+  save(cart);
+  return quantity + 1;
 }
 
 export function reducePurchased(purchased: CartLine[]) {
@@ -62,4 +75,13 @@ export function reducePurchased(purchased: CartLine[]) {
 export function useCart() {
   const value = useSyncExternalStore(subscribe, snapshot, () => "[]");
   return useMemo(() => parseCart(value), [value]);
+}
+
+export function cartDetails(cart: CartLine[], catalog: ProductView[]) {
+  const products = new Map(catalog.map((product) => [product.id, product]));
+  const items = cart.map((line) => ({ ...line, product: products.get(line.productId) }));
+  const count = items.reduce((sum, item) => sum + item.quantity, 0);
+  const total = items.reduce<number | null>((sum, { product, quantity }) =>
+    product && sum !== null ? sum + product.pricePaise * quantity : null, 0);
+  return { items, count, total };
 }

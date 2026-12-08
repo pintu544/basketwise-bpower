@@ -1,5 +1,5 @@
 import type { CartLine, OrderItem, OrderStatus, Product, Role, Vendor, VendorOrder } from "./models";
-import type { ComparisonProduct, Platform } from "./adapters/types";
+import type { ComparisonProduct, Offer, Platform } from "./adapters/types";
 
 export type ComparisonSort = "default" | "price" | "discount";
 export interface ComparisonFilters {
@@ -17,6 +17,18 @@ export function discountPercent(mrp: number, price: number) {
 export function matchesSearch(text: string, query = "") {
   const normalized = text.toLowerCase();
   return query.trim().toLowerCase().split(/\s+/).every((word) => normalized.includes(word));
+}
+
+export function packSavings(offers: Offer[]) {
+  const blinkit = offers.find((offer) => offer.platform === "blinkit" && offer.inStock);
+  const zepto = offers.find((offer) => offer.platform === "zepto" && offer.inStock);
+  if (!blinkit || !zepto) return null;
+
+  const difference = Math.round(blinkit.price * 100) - Math.round(zepto.price * 100);
+  return difference === 0 ? null : {
+    amountPaise: Math.abs(difference),
+    comparedWith: difference > 0 ? blinkit.platform : zepto.platform
+  };
 }
 
 export function compareProducts(products: ComparisonProduct[], filters: ComparisonFilters = {}) {

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Header } from "../components/header";
 import "./globals.css";
@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   title: { default: "Basketwise | Grocery price comparison", template: "%s · Basketwise" },
   description: "Compare grocery prices and shop the demo marketplace from local vendors."
 };
+
+export const viewport: Viewport = { viewportFit: "cover", themeColor: "#f8f8f2" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

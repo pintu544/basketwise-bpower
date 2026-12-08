@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MockAdapter } from "../lib/adapters/mock-adapter";
-import { compareProducts, discountPercent } from "../lib/domain";
+import { compareProducts, discountPercent, packSavings } from "../lib/domain";
 
 describe("comparison", () => {
   it("finds milk case-insensitively and identifies Zepto as lowest", async () => {
@@ -24,5 +24,16 @@ describe("comparison", () => {
     expect(prices).toEqual([...prices].sort((a, b) => Number(a) - Number(b)));
     expect(discounts).toEqual([...discounts].sort((a, b) => b - a));
     expect(discountPercent(36, 32)).toBe(11);
+  });
+
+  it("reports pack savings only for two available platform offers at different prices", async () => {
+    const products = await new MockAdapter().list();
+    const [milk] = compareProducts(products, { q: "milk" });
+    expect(packSavings(milk.offers)).toEqual({ amountPaise: 200, comparedWith: "blinkit" });
+    expect(packSavings(compareProducts(products, { q: "oil" })[0].offers))
+      .toEqual({ amountPaise: 400, comparedWith: "zepto" });
+    expect(packSavings(compareProducts(products, { q: "dahi" })[0].offers)).toBeNull();
+    expect(packSavings(compareProducts(products, { q: "milk", platform: "zepto" })[0].offers)).toBeNull();
+    expect(packSavings(milk.offers.map((offer) => ({ ...offer, price: 32 })))).toBeNull();
   });
 });

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { send, errorMessage, useResource } from "../lib/client";
 import type { Category, Order, ProductView, Vendor } from "../lib/models";
 import { CatalogEditor } from "./catalog-editor";
-import { Feedback, Field, LoadState, PageIntro } from "./common";
+import { Feedback, Field, LoadState, PageIntro, SectionHeading, StatusPill } from "./common";
 import { OrderDetail } from "./orders";
 
 const sections = ["Vendors", "Products", "Categories", "Orders"] as const;
@@ -34,15 +34,17 @@ function VendorRow({ vendor, reload }: { vendor: Vendor; reload: () => void }) {
   }
 
   return <li className="vendor-admin-row">
-    <div className="stack"><div className="actions"><h3>{vendor.name}</h3><span className={`state-pill state-${vendor.status}`}>{vendor.status}</span></div><p className="muted">{vendor.description}</p>
-      <div className="actions">
-        {vendor.status !== "approved" && <button type="button" className="button" disabled={busy} aria-label={`Approve ${vendor.name}`} onClick={() => update({ status: "approved" })}>Approve</button>}
-        {vendor.status !== "rejected" && <button type="button" className="button secondary" disabled={busy} aria-label={`Reject ${vendor.name}`} onClick={() => update({ status: "rejected" })}>Reject</button>}
-      </div>
+    <div className="vendor-identity">
+      <div className="actions"><h3>{vendor.name}</h3><StatusPill status={vendor.status} /></div>
+      <p className="muted">{vendor.description}</p>
     </div>
-    <form className="inline-form" aria-label={`Commission for ${vendor.name}`} method="post" onSubmit={saveCommission}>
-      <Field label="Commission (%)"><input key={vendor.commissionBps} name="commission" type="number" min="0" max="100" step=".01" required defaultValue={vendor.commissionBps / 100} /></Field>
-      <button type="submit" className="button secondary" disabled={busy}>Save commission</button>
+    <div className="actions vendor-decisions">
+      {vendor.status !== "approved" && <button type="button" className="button" disabled={busy} aria-label={`Approve ${vendor.name}`} onClick={() => update({ status: "approved" })}>Approve</button>}
+      {vendor.status !== "rejected" && <button type="button" className="button secondary" disabled={busy} aria-label={`Reject ${vendor.name}`} onClick={() => update({ status: "rejected" })}>Reject</button>}
+    </div>
+    <form className="inline-form commission-form" aria-label={`Commission for ${vendor.name}`} method="post" onSubmit={saveCommission}>
+      <Field label="Commission (%)"><input key={vendor.commissionBps} name="commission" type="number" inputMode="decimal" autoComplete="off" min="0" max="100" step=".01" required defaultValue={vendor.commissionBps / 100} /></Field>
+      <button type="submit" className="button secondary" disabled={busy} aria-label={`Save commission for ${vendor.name}`}>Save commission</button>
     </form>
     <Feedback error={error} success={success} />
   </li>;
@@ -77,17 +79,17 @@ function CategoryManager() {
 
   if (!resource.data) return <LoadState {...resource} retry={resource.reload} />;
   return <div className="stack">
-    <h2>Categories</h2>
+    <SectionHeading title="Categories" count={resource.data.categories.length} />
     <form className="panel inline-form" key={editing?.id ?? "new"} method="post" onSubmit={(event) => mutate(event)}>
-      <Field label={editing ? "Rename category" : "New category name"}><input autoFocus={Boolean(editing)} name="name" minLength={2} maxLength={60} required defaultValue={editing?.name} /></Field>
+      <Field label={editing ? "Rename category" : "New category name"}><input autoFocus={Boolean(editing)} name="name" autoComplete="off" minLength={2} maxLength={60} required defaultValue={editing?.name} /></Field>
       <button className="button" type="submit" disabled={busy}>{editing ? "Save category" : "Add category"}</button>
       {editing && <button className="button secondary" type="button" disabled={busy} onClick={() => setEditing(undefined)}>Cancel</button>}
     </form>
     <Feedback error={error} success={success} />
-    <ul className="panel manage-list">{resource.data.categories.map((category) => <li key={category.id}>
+    {resource.data.categories.length > 0 ? <ul className="panel manage-list" role="list">{resource.data.categories.map((category) => <li className="category-row" key={category.id}>
       <strong>{category.name}</strong>
       <div className="actions"><button className="button secondary" type="button" disabled={busy} aria-label={`Rename ${category.name}`} onClick={() => setEditing(category)}>Rename</button><button className="plain-button" type="button" disabled={busy} aria-label={`Remove ${category.name}`} onClick={() => mutate(null, category)}>Remove</button></div>
-    </li>)}</ul>
+    </li>)}</ul> : <div className="empty"><h3>No categories yet</h3><p className="muted">Add a category to group marketplace products.</p></div>}
   </div>;
 }
 
@@ -102,25 +104,28 @@ function ManagedCatalog({ vendors }: { vendors: Vendor[] }) {
 function AllOrders() {
   const resource = useResource<{ orders: Order[] }>("admin/orders");
   return <div className="stack">
-    <h2>All orders</h2>
+    <SectionHeading title="All orders" count={resource.data?.orders.length} />
     {!resource.data ? <LoadState {...resource} retry={resource.reload} /> :
-      resource.data.orders.length === 0 ? <div className="empty">No marketplace orders yet.</div> :
-        resource.data.orders.map((order) => <OrderDetail key={order.id} order={order} />)}
+      resource.data.orders.length === 0 ? <div className="empty"><h3>No marketplace orders yet</h3><p className="muted">Completed demo checkouts will show up here.</p></div> :
+        resource.data.orders.map((order) => <OrderDetail key={order.id} order={order} heading="h3" />)}
   </div>;
 }
 
 export function AdminDashboard() {
   const [section, setSection] = useState<Section>("Vendors");
   const resource = useResource<{ vendors: Vendor[] }>("admin/vendors");
-  return <section className="wrap content-page">
+  return <section className="wrap content-page manage-page">
     <PageIntro title="Admin dashboard"><p>Review vendors, manage the catalog and see marketplace orders.</p></PageIntro>
     {!resource.data ? <LoadState {...resource} retry={resource.reload} /> : <div className="stack">
-      <div className="segmented" role="group" aria-label="Admin sections">
+      <div className="segmented manage-nav" role="group" aria-label="Admin sections">
         {sections.map((label) => <button key={label} type="button" aria-pressed={section === label} onClick={() => setSection(label)}>{label}</button>)}
       </div>
-      {section === "Vendors" && <div className="stack"><h2>Vendors</h2>
-        <ul className="panel manage-list">{[...resource.data.vendors].sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending")).map((vendor) =>
-          <VendorRow key={vendor.id} vendor={vendor} reload={resource.reload} />)}</ul>
+      {section === "Vendors" && <div className="stack">
+        <SectionHeading title="Vendors" count={resource.data.vendors.length} />
+        {resource.data.vendors.length > 0 ?
+          <ul className="panel manage-list" role="list">{[...resource.data.vendors].sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending")).map((vendor) =>
+            <VendorRow key={vendor.id} vendor={vendor} reload={resource.reload} />)}</ul> :
+          <div className="empty"><h3>No vendors yet</h3><p className="muted">New vendor applications will show up here.</p></div>}
       </div>}
       {section === "Products" && <ManagedCatalog vendors={resource.data.vendors} />}
       {section === "Categories" && <CategoryManager />}

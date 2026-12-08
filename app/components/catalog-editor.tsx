@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { errorMessage, RequestError, send } from "../lib/client";
 import { money } from "../lib/format";
 import type { Category, ProductView, Vendor } from "../lib/models";
-import { Feedback, Field } from "./common";
+import { Feedback, Field, SectionHeading } from "./common";
 
 export function CatalogEditor({ products, categories, vendors, onChange }: {
   products: ProductView[];
@@ -74,26 +74,30 @@ export function CatalogEditor({ products, categories, vendors, onChange }: {
   }
 
   return <div className="stack">
-    <div className="spread"><h2>Products</h2>{canCreate && <button className="button" type="button" disabled={busy} onClick={() => edit("new")}>Add product</button>}</div>
+    <SectionHeading title="Products" count={products.length}>{canCreate && <button className="button" type="button" disabled={busy} onClick={() => edit("new")}>Add product</button>}</SectionHeading>
     {editor && <form key={existing?.id ?? "new"} className="panel stack" method="post" onSubmit={save} aria-labelledby="product-form-title">
       <h3 id="product-form-title">{existing ? `Edit ${existing.name}` : "New product"}</h3>
       <div className="form-grid">
-        <Field label="Product name"><input autoFocus name="name" defaultValue={existing?.name} required minLength={2} maxLength={80} /></Field>
-        <Field label="Pack size"><input name="pack" defaultValue={existing?.pack} required maxLength={40} placeholder="500 g" /></Field>
+        <Field label="Product name"><input autoFocus name="name" autoComplete="off" defaultValue={existing?.name} required minLength={2} maxLength={80} /></Field>
+        <Field label="Pack size"><input name="pack" autoComplete="off" defaultValue={existing?.pack} required maxLength={40} placeholder="500 g" /></Field>
         <Field label="Category"><select name="categoryId" required defaultValue={existing?.categoryId ?? ""}><option value="" disabled>Choose a category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
         {!existing && approved && <Field label="Vendor"><select name="vendorId" required defaultValue=""><option value="" disabled>Choose a vendor</option>{approved.map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></Field>}
-        <Field label="Price (₹)"><input name="price" type="number" min=".01" max="100000" step=".01" required defaultValue={existing ? existing.pricePaise / 100 : undefined} /></Field>
-        <Field label="Stock quantity"><input name="stock" type="number" min="0" max="100000" step="1" required defaultValue={existing?.stock ?? 0} /></Field>
+        <Field label="Price (₹)"><input name="price" type="number" inputMode="decimal" autoComplete="off" min=".01" max="100000" step=".01" required defaultValue={existing ? existing.pricePaise / 100 : undefined} /></Field>
+        <Field label="Stock quantity"><input name="stock" type="number" inputMode="numeric" autoComplete="off" min="0" max="100000" step="1" required defaultValue={existing?.stock ?? 0} /></Field>
       </div>
-      <Field label="Description"><textarea name="description" rows={3} required minLength={2} maxLength={500} defaultValue={existing?.description} /></Field>
+      <Field label="Description"><textarea name="description" autoComplete="off" rows={3} required minLength={2} maxLength={500} defaultValue={existing?.description} /></Field>
       <div className="actions"><button className="button" type="submit" disabled={busy}>{busy ? "Saving…" : "Save product"}</button><button className="button secondary" type="button" disabled={busy} onClick={() => setEditor(undefined)}>Cancel</button></div>
     </form>}
     <Feedback error={error} success={status} />
-    {products.length > 0 ? <ul className="panel manage-list">{products.map((product) => <li key={product.id}>
+    {products.length > 0 ? <ul className="panel manage-list" role="list">{products.map((product) => <li className="catalog-row" key={product.id}>
       <div><h3>{product.name}</h3><p className="muted">{product.pack} · {product.categoryName}{vendors && ` · ${product.vendorName}`}</p></div>
-      <div className="inventory"><strong>{money(product.pricePaise)}</strong><span>{product.stock} in stock</span></div>
+      <div className="inventory"><strong>{money(product.pricePaise)}</strong><span>{product.stock > 0 ? `${product.stock} in stock` : "Out of stock"}</span></div>
       {confirmArchive === product.id ? <div className="actions"><button type="button" className="button danger" disabled={busy} onClick={() => archive(product.id)}>Confirm archive</button><button type="button" className="button secondary" disabled={busy} onClick={() => setConfirmArchive(undefined)}>Cancel</button></div> :
         <div className="actions"><button className="button secondary" type="button" disabled={busy} aria-label={`Edit ${product.name}`} onClick={() => edit(product)}>Edit</button><button className="plain-button" type="button" disabled={busy} aria-label={`Archive ${product.name}`} onClick={() => setConfirmArchive(product.id)}>Archive</button></div>}
-    </li>)}</ul> : <div className="empty">{canCreate ? "No products to manage yet." : "An approved vendor and a category are required to add products."}</div>}
+    </li>)}</ul> : <div className="empty">
+      <h3>No products yet</h3>
+      <p className="muted">{canCreate ? "Use Add product to create the first listing." :
+        categories.length === 0 ? "Add a category before creating listings." : "Approve a vendor before creating listings."}</p>
+    </div>}
   </div>;
 }

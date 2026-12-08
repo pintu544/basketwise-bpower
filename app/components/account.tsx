@@ -50,8 +50,8 @@ export function AccountScreen({ next }: { next?: string }) {
       <div className="actions"><Link className="button" href={destination(account.role)}>Continue as {account.role}</Link><button disabled={pending} className="button secondary" onClick={signOut}>Sign out</button></div>
     </div> : <>
       <form className="panel stack" method="post" onSubmit={signIn}>
-        <Field label="Email"><input autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} required maxLength={120} value={email} onChange={(event) => setEmail(event.target.value)} /></Field>
-        <Field label="Password"><input type="password" autoComplete="current-password" required maxLength={120} value={password} onChange={(event) => setPassword(event.target.value)} /></Field>
+        <Field label="Email"><input name="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} required maxLength={120} value={email} onChange={(event) => setEmail(event.target.value)} /></Field>
+        <Field label="Password"><input name="password" type="password" autoComplete="current-password" required maxLength={120} value={password} onChange={(event) => setPassword(event.target.value)} /></Field>
         <Feedback error={error} />
         <button className="button" type="submit" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
       </form>
