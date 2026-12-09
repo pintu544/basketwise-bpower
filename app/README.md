@@ -70,7 +70,8 @@ JSON errors use `{"error":{"code":"CONFLICT","message":"…"}}`. Typical statuse
 | POST | `/api/auth/login` | Public | `email`, `password`. Returns `user` and sets the session cookie. |
 | POST | `/api/auth/logout` | Public | Clears the session cookie. |
 | GET | `/api/auth/me` | Public | Current `user` or `null`. |
-| GET | `/api/orders`, `/api/orders/:id` | Customer or admin | Customers see their own orders. Admins see all orders. |
+| GET | `/api/orders` | Any signed-in role | Customers see their own orders, admins see all orders, and vendors get `vendorOrders` with only their own fulfillment sub-orders. |
+| GET | `/api/orders/:id` | Customer or admin | Customers see their own order. Admins see any order. |
 | POST | `/api/orders` | Customer | `items: [{ productId, quantity }]`, `address`, optional `expectedTotalPaise`. Optional `Idempotency-Key` header. Returns the parent order, line snapshots and vendor orders. |
 | PATCH | `/api/vendor-orders/:id` | Vendor owner or admin | `status` advances placed → confirmed → packed → delivered. |
 | GET | `/api/admin/vendors`, `/api/admin/products`, `/api/admin/orders` | Admin | Lists vendor applications, all active products, or all orders. |

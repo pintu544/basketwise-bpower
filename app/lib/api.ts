@@ -135,7 +135,16 @@ const routes: Record<string, Route> = {
     }
   },
   orders: {
-    GET: (request) => ({ orders: ordersFor(requireRole(request, "customer", "admin")) }),
+    GET: (request) => {
+      const actor = requireRole(request, "customer", "vendor", "admin");
+      // The Orders tab is shown to every role. Vendors get their own
+      // fulfillment sub-orders here instead of a 403; full parent orders
+      // (with other vendors' parts) stay customer/admin only.
+      if (actor.role === "vendor") {
+        return { orders: [], vendorOrders: vendorOrdersFor(ownerVendor(actor.id).id) };
+      }
+      return { orders: ordersFor(actor) };
+    },
     POST: async (request) => {
       const actor = requireRole(request, "customer");
       const result = checkout(actor, await body(request), request.headers.get("idempotency-key"));

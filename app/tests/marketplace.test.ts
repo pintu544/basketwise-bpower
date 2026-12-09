@@ -96,6 +96,20 @@ describe("marketplace REST contract", () => {
     expect((await call(`orders/${order.id}`, "GET", undefined, admin)).status).toBe(200);
   });
 
+  it("lets a vendor open the orders list and see only their own sub-orders", async () => {
+    // Regression: the header Orders tab calls GET /api/orders for every role.
+    // Vendors could see orders in their dashboard but got 403 here.
+    const response = await call("orders", "GET", undefined, vendor);
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.orders).toEqual([]);
+    expect(data.vendorOrders).toHaveLength(1);
+    expect(data.vendorOrders[0]).toMatchObject({ orderId: order.id, vendorId: "green-basket" });
+    // Repeat visits (clicking the tab again) keep working with the same session.
+    expect((await call("orders", "GET", undefined, vendor)).status).toBe(200);
+    expect((await call("orders")).status).toBe(401);
+  });
+
   it("rejects a stale displayed total and accepts the reviewed total", async () => {
     const items = [{ productId: "whole-milk", quantity: 1 }];
     const data = { items, address: "12 Demo Lane, Mumbai 400001" };
