@@ -8,7 +8,7 @@
 - [x] Verify: tests, typecheck, build, run + curl key flows
 - [x] GitHub public repo + metadata verified
 - [ ] Deploy Azure (or Netlify fallback), verify live 200
-- [ ] Report; form submission pending Pintu go
+- [ ] Report; form submission pending owner approval
 
 ## Verification
 
